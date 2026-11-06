@@ -1,4 +1,4 @@
-from django.contrib import messages
+﻿from django.contrib import messages
 from django.contrib.auth import login, authenticate, logout as auth_logout
 from django.db import IntegrityError, transaction
 from django.shortcuts import render, redirect, get_object_or_404
@@ -30,6 +30,23 @@ from .models import (
     StaffAlert,
 )
 from .decorators import login_required, role_required
+
+# Penalty values grouped by the existing minor/major classification rule.
+MINOR_SEVERITY_VALUES = (
+    Violation.Severity.NONE,
+    Violation.Severity.HOURS_4,
+    Violation.Severity.HOURS_8,
+    Violation.Severity.HOURS_10,
+)
+
+MAJOR_SEVERITY_VALUES = (
+    Violation.Severity.HOURS_20,
+    Violation.Severity.HOURS_40,
+    Violation.Severity.SUSPENSION_3_DAYS,
+    Violation.Severity.SUSPENSION_1_WEEK_PLUS,
+    Violation.Severity.TERMINATED,
+)
+
 
 ############################################
 # Welcome TTS (server-side via Python library)
@@ -544,7 +561,7 @@ def logout_view(request):
 # Staff self-signup removed: staff accounts are created by administrators.
 
 
-# Note: Faculty signup is not exposed—faculty are managed as superusers.
+# Note: Faculty signup is not exposedâ€”faculty are managed as superusers.
 
 
 ############################################
@@ -554,7 +571,7 @@ def logout_view(request):
 
 @role_required({User.Role.STUDENT})
 def student_dashboard_view(request):
-    """Student dashboard (UI-only) — restricted to Student role."""
+    """Student dashboard (UI-only) â€” restricted to Student role."""
     from django.db.models import Prefetch
 
     student = getattr(request.user, "student_profile", None)
@@ -713,7 +730,7 @@ def student_update_profile_view(request):
 
 @role_required({User.Role.OSA_COORDINATOR})
 def faculty_dashboard_view(request):
-    """OSA Coordinator dashboard — shows oversight stats for all violation cases."""
+    """OSA Coordinator dashboard â€” shows oversight stats for all violation cases."""
     from datetime import timedelta
 
     # Get all violations for oversight (not just reported by this user)
@@ -749,14 +766,14 @@ def faculty_dashboard_view(request):
             violations_count=Count("violations", distinct=True),
             minor_count=Sum(
                 Case(
-                    When(violations__type=Violation.Severity.MINOR, then=1),
+                    When(violations__type__in=MINOR_SEVERITY_VALUES, then=1),
                     default=0,
                     output_field=IntegerField(),
                 )
             ),
             major_count=Sum(
                 Case(
-                    When(violations__type=Violation.Severity.MAJOR, then=1),
+                    When(violations__type__in=MAJOR_SEVERITY_VALUES, then=1),
                     default=0,
                     output_field=IntegerField(),
                 )
@@ -969,9 +986,9 @@ def faculty_case_management_view(request):
 
     # Filter by severity
     if severity_filter == "minor":
-        cases = cases.filter(type=Violation.Severity.MINOR)
+        cases = cases.filter(type__in=MINOR_SEVERITY_VALUES)
     elif severity_filter == "major":
-        cases = cases.filter(type=Violation.Severity.MAJOR)
+        cases = cases.filter(type__in=MAJOR_SEVERITY_VALUES)
 
     # Filter by date range
     if date_from:
@@ -1035,10 +1052,10 @@ def faculty_case_management_view(request):
             created_at__gte=timezone.now() - timedelta(days=7)
         ).count(),
         "minor_violations": Violation.objects.filter(
-            type=Violation.Severity.MINOR
+            type__in=MINOR_SEVERITY_VALUES
         ).count(),
         "major_violations": Violation.objects.filter(
-            type=Violation.Severity.MAJOR
+            type__in=MAJOR_SEVERITY_VALUES
         ).count(),
     }
 
@@ -1048,6 +1065,7 @@ def faculty_case_management_view(request):
         "stats": stats,
         "violation_types": Violation.Severity.choices,
         "violation_statuses": Violation.Status.choices,
+        "minor_severity_values": MINOR_SEVERITY_VALUES,
         "current_filters": {
             "status": status_filter,
             "type": type_filter,
@@ -1163,7 +1181,7 @@ def osa_report_violation_view(request):
             student=student,
             reported_by=request.user,
             description=description,
-            type=violation_type or Violation.Severity.MINOR,
+            type=violation_type or Violation.Severity.NONE,
             violation_type=catalog_violation_type,
             location=location or "Not specified",
             incident_at=incident_at,
@@ -1248,7 +1266,7 @@ def faculty_update_case_status_view(request):
         new_status_display = violation.get_status_display()
         ActivityLog.log_activity(
             action_type=ActivityLog.ActionType.VIOLATION_UPDATED,
-            description=f"Updated case #{violation.id} status: {old_status} → {new_status_display} for {student_name}",
+            description=f"Updated case #{violation.id} status: {old_status} â†’ {new_status_display} for {student_name}",
             request=request,
             user=request.user,
             related_student=violation.student,
@@ -1274,7 +1292,7 @@ def faculty_update_case_status_view(request):
 # Commenting out old report view - OSA Coordinator should oversee, not report directly
 # @role_required({User.Role.OSA_COORDINATOR})
 # def faculty_report_view(request):
-# 	\"\"\"OSA Coordinator: Report Violation form — supports GET (form) and POST (create).\"\"\"
+# 	\"\"\"OSA Coordinator: Report Violation form â€” supports GET (form) and POST (create).\"\"\"
 # 	# This view is deprecated - OSA Coordinator role is for oversight, not direct reporting
 # 	pass
 
@@ -1454,26 +1472,12 @@ def faculty_analytics_api(request):
         trend_data.append(trends_dict.get(date, 0))
 
     # 2. Violation Type Breakdown (Major vs Minor)
-    type_breakdown = (
-        Violation.objects.values("type").annotate(count=Count("id")).order_by("type")
-    )
-    type_labels = []
-    type_data = []
-    type_colors = []
-    for item in type_breakdown:
-        if item["type"] == "major":
-            type_labels.append("Major Offense")
-            type_colors.append("#dc2626")  # Red
-        else:
-            type_labels.append("Minor Offense")
-            type_colors.append("#f59e0b")  # Amber
-        type_data.append(item["count"])
-
-    # If no data, provide defaults
-    if not type_labels:
-        type_labels = ["Major Offense", "Minor Offense"]
-        type_data = [0, 0]
-        type_colors = ["#dc2626", "#f59e0b"]
+    type_labels = ["Major Offense", "Minor Offense"]
+    type_data = [
+        Violation.objects.filter(type__in=MAJOR_SEVERITY_VALUES).count(),
+        Violation.objects.filter(type__in=MINOR_SEVERITY_VALUES).count(),
+    ]
+    type_colors = ["#dc2626", "#f59e0b"]
 
     # 3. Violation Status Distribution
     status_breakdown = (
@@ -1554,8 +1558,8 @@ def faculty_analytics_api(request):
 
     # 6. Summary Statistics
     total_violations = Violation.objects.count()
-    total_major = Violation.objects.filter(type="major").count()
-    total_minor = Violation.objects.filter(type="minor").count()
+    total_major = Violation.objects.filter(type__in=MAJOR_SEVERITY_VALUES).count()
+    total_minor = Violation.objects.filter(type__in=MINOR_SEVERITY_VALUES).count()
     total_pending = Violation.objects.filter(
         status__in=["reported", "under_review"]
     ).count()
@@ -1899,7 +1903,7 @@ def generate_diagnostic_analytics(
 
     # Check if certain departments have more major violations
     dept_major = (
-        Violation.objects.filter(type="major", student__department__isnull=False)
+        Violation.objects.filter(type__in=MAJOR_SEVERITY_VALUES, student__department__isnull=False)
         .exclude(student__department="")
         .values("student__department")
         .annotate(count=Count("id"))
@@ -2214,7 +2218,7 @@ def generate_prescriptive_recommendations(
     if total_minor > 0:
         students_at_risk = (
             StudentModel.objects.annotate(
-                minor_count=Count("violations", filter=Q(violations__type="minor"))
+                minor_count=Count("violations", filter=Q(violations__type__in=MINOR_SEVERITY_VALUES))
             )
             .filter(minor_count__gte=2)
             .count()
@@ -2970,7 +2974,7 @@ Meeting Details:
 - Purpose: Review violation record and determine next steps
 {f"- Additional Notes: {meeting_notes}" if meeting_notes else ""}
 
-⚠️ Note: Meeting will automatically expire if student doesn't attend by the deadline.
+âš ï¸ Note: Meeting will automatically expire if student doesn't attend by the deadline.
 
 Please be prepared to discuss the student's violation history and appropriate disciplinary actions.
 
@@ -2988,7 +2992,7 @@ You have been scheduled for a mandatory meeting with the OSA Coordinator due to 
 
 Meeting Details:
 - Date & Time: {scheduled_meeting.strftime('%B %d, %Y at %I:%M %p')}
-- ⚠️ DEADLINE: {meeting_deadline.strftime('%B %d, %Y at %I:%M %p')}
+- âš ï¸ DEADLINE: {meeting_deadline.strftime('%B %d, %Y at %I:%M %p')}
 - Location: OSA Office
 - Status: SCHEDULED
 - Purpose: Review your violation record and discuss next steps
@@ -2996,7 +3000,7 @@ Meeting Details:
 
 Important Notes:
 - This meeting is mandatory and your attendance is required
-- ⚠️ If you don't attend by the deadline, this meeting will expire and additional action may be taken
+- âš ï¸ If you don't attend by the deadline, this meeting will expire and additional action may be taken
 - Please arrive 10 minutes early
 - Bring your Student ID
 - Come prepared to discuss your recent violations
