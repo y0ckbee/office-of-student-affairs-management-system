@@ -3,7 +3,7 @@
 Username= admin255
 =admin255@gmail.com
 =255086aa
-.stud
+.student aa
 =24221682
 =2255aa;
 
