@@ -1,6 +1,6 @@
 ,, Accnts
 .admin
-Username= admin255
+=admin255
 =admin255@gmail.com
 =255086aa
 .student aa
@@ -16,16 +16,8 @@ Username= admin255
 =http://127.0.0.1:8000/admin/
 =http://127.0.0.1:8000/
 
-,,addresses
-.Universidad de Manila
--659-A Cecilia Muñoz St, Ermita, Manila, 1000 Metro Manila
--UDM
--Former City College of Manila
-.REPUBLIC OF THE PHILIPPINES
-CARLOS HILADO MEMORIAL STATE UNIVERSITY
-Talisay City, Negros Occidental
--OFFICE OF STUDENT AFFAIRS
--CHMSU
+,,new random key
+1km^my=^nc_)+#!#o^^@!p-3xu70z*fnbqxywk&l#@29+_$!)e
 
 ,, repos
 = https://github.com/blackraspberryyy/iTrack
@@ -39,11 +31,11 @@ Talisay City, Negros Occidental
 >>> ======================================
 
 ,, todo
-//////////////////
-
-
 Under Review = because it is using only for serious cases,
 Reported = because a non serious cases must stay in this action while student is taking their community service hours granted to them,.
 Resolved = this is using for non serious cases who comply and completed the community service hours granted to them, and also for serious cases where if case is resolve.
 Dismissed = for students who had record against official policy:
 0, 4, 8, 10, 20, and 40 community-service hours; 3 days' suspension; 1 week or more suspension; and Terminated.
+//
+how many would I need to repeat this?
+just check the code in to our project link to see it to your self.
