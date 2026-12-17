@@ -335,35 +335,6 @@ TEMPLATES = [
 WSGI_APPLICATION = "student_violation_system.wsgi.application"
 # ASGI_APPLICATION = "student_violation_system.asgi.application"  # Temporarily commented
 
-
-# Database
-# https://docs.djangoproject.com/en/5.2/ref/settings/#databases
-
-# Set USE_SQLITE=True to use SQLite, otherwise PostgreSQL
-USE_SQLITE = os.environ.get("USE_SQLITE", "False").lower() in ("true", "1", "yes")
-
-if USE_SQLITE:
-    # SQLite configuration (portable, built-in with data)
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "db.sqlite3",
-        }
-    }
-else:
-    # PostgreSQL configuration (primary database)
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.postgresql",
-            "NAME": "student_tracking_db",
-            "USER": "postgres",
-            "PASSWORD": "1234",
-            "HOST": "localhost",
-            "PORT": "5432",
-        }
-    }
-
-
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
 
